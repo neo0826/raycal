@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ژمێرەر</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #1e1f22; font-family: system-ui, sans-serif; }
+  #calc { width: min(380px, 94vw); display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  #screen { grid-column: 1 / -1; background: #2b2d31; color: #fff; font-size: 2rem; text-align: right; padding: 24px 12px; border-radius: 10px; overflow-x: auto; white-space: nowrap; }
+  button { font-size: 1.15rem; padding: 14px 0; border: 0; border-radius: 10px; background: #383a40; color: #fff; }
+  .op { background: #5865f2; }
+  html { min-height: 100%; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200'><polygon fill='%23febd11' points='0.0,-100.0 8.2,-54.4 29.5,-95.6 23.9,-49.6 56.3,-82.6 37.4,-40.3 78.2,-62.3 47.6,-27.5 93.1,-36.5 53.6,-12.2 99.7,-7.5 54.8,4.1 97.5,22.3 51.2,20.1 86.6,50.0 43.0,34.3 68.0,73.3 31.0,45.4 43.4,90.1 16.2,52.6 14.9,98.9 0.0,55.0 -14.9,98.9 -16.2,52.6 -43.4,90.1 -31.0,45.4 -68.0,73.3 -43.0,34.3 -86.6,50.0 -51.2,20.1 -97.5,22.3 -54.8,4.1 -99.7,-7.5 -53.6,-12.2 -93.1,-36.5 -47.6,-27.5 -78.2,-62.3 -37.4,-40.3 -56.3,-82.6 -23.9,-49.6 -29.5,-95.6 -8.2,-54.4'/></svg>") center / 60vmin no-repeat fixed, linear-gradient(#ed2024 33.33%, #fff 33.33% 66.66%, #278e43 66.66%) fixed; }
+  body { background: transparent; min-height: 100vh; box-sizing: border-box; }
+  footer { direction: ltr; align-self: center; background: #1e1f22; color: #fff; padding: 8px 16px; border-radius: 8px; }
+  body { padding: 12px 0; }
+  #calc { background: rgba(30,31,34,.88); padding: 10px; border-radius: 14px; box-sizing: border-box; }
+  a { background: #1e1f22; padding: 8px 14px; border-radius: 8px; }
+  #tabs { display: flex; gap: 8px; }
+  #tabs button { padding: 10px 14px; font-size: 1rem; }
+  #solver { width: min(380px, 94vw); box-sizing: border-box; background: rgba(30,31,34,.92); color: #fff; padding: 12px; border-radius: 14px; }
+  #solver input, #solver button { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+  #q { direction: ltr; font-size: 1.2rem; padding: 14px; border: 0; border-radius: 10px; background: #383a40; color: #fff; }
+  #out { white-space: pre-wrap; unicode-bidi: plaintext; text-align: start; }
+  #calc[hidden], #solver[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="tabs">
+  <button id="tabCalc" class="op">ژمێرەر</button>
+  <button id="tabSolve">شیکارکەری بیرکاری</button>
+</div>
+<div id="calc" dir="ltr">
+  <div id="screen">0</div>
+</div>
+<div id="solver" hidden>
+  <input id="q" placeholder="x^2 - 5x + 6 = 0" autocapitalize="off">
+  <button id="go" class="op">شیکاری بکە</button>
+  <div id="out">پرسیارێکی بیرکاری یان هاوکێشەیەک بە x بنووسە.</div>
+</div>
+<footer>Made By: Ray</footer>
+<script>
+  const calc = document.getElementById('calc');
+  const screen = document.getElementById('screen');
+  let text = '', answer = '0', memory = 0, degrees = true, done = false;
+
+  const keys = [
+    'DEG', 'MC', 'MR', 'M+', 'M−',
+    'sin', 'cos', 'tan', 'log', 'ln',
+    'asin', 'acos', 'atan', '√', '∛',
+    'x²', '^', '1/x', '!', '%',
+    '(', ')', 'π', 'e', 'EXP',
+    '7', '8', '9', '⌫', 'C',
+    '4', '5', '6', '×', '÷',
+    '1', '2', '3', '+', '−',
+    '0', '.', '±', 'Ans', '=',
+  ];
+  const functions = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'log', 'ln', '√', '∛'];
+
+  for (const key of keys) {
+    const b = document.createElement('button');
+    b.textContent = key;
+    if (['÷', '×', '−', '+', '='].includes(key)) b.className = 'op';
+    b.onclick = () => press(key, b);
+    calc.appendChild(b);
+  }
+
+  function press(key, button) {
+    if (key === 'DEG') {
+      degrees = !degrees;
+      button.textContent = degrees ? 'DEG' : 'RAD';
+      return;
+    }
+    if (text === 'Error') text = '';
+    if (done && (/^[0-9.πe(]$/.test(key) || functions.includes(key))) text = '';
+    done = false;
+
+    if (key === 'C') text = '';
+    else if (key === '⌫') text = text.slice(0, -1);
+    else if (key === '=') solve();
+    else if (key === 'MC') memory = 0;
+    else if (key === 'MR') text += wrap(memory);
+    else if (key === 'M+' || key === 'M−') {
+      solve();
+      if (text && text !== 'Error') memory += (key === 'M+' ? 1 : -1) * Number(answer);
+    }
+    else if (key === 'Ans') text += wrap(answer);
+    else if (key === '±') text = text.startsWith('−(') && text.endsWith(')') ? text.slice(2, -1) : '−(' + text + ')';
+    else if (key === 'x²') text += '^2';
+    else if (key === '1/x') text += '^(−1)';
+    else if (key === 'EXP') text += '×10^';
+    else if (functions.includes(key)) text += key + '(';
+    else text += key;
+
+    screen.textContent = text === 'Error' ? 'هەڵە' : text || '0';
+    screen.scrollLeft = screen.scrollWidth;
+  }
+
+  // Brackets keep stored numbers together, including negative and very large ones
+  function wrap(n) {
+    return '(' + String(n).replace('-', '−').replace(/e\+?(−|-)?(\d+)/, (m, sign, p) => '×10^' + (sign ? '−' : '') + p) + ')';
+  }
+
+  function factorial(n) {
+    if (!Number.isInteger(n) || n < 0 || n > 170) return NaN;
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  }
+
+  function apply(name, v) {
+    const k = degrees ? Math.PI / 180 : 1;
+    if (name === 'sin') return Math.sin(v * k);
+    if (name === 'cos') return Math.cos(v * k);
+    if (name === 'tan') return Math.abs(Math.cos(v * k)) < 1e-12 ? NaN : Math.tan(v * k);
+    if (name === 'asin') return Math.asin(v) / k;
+    if (name === 'acos') return Math.acos(v) / k;
+    if (name === 'atan') return Math.atan(v) / k;
+    if (name === 'log') return Math.log10(v);
+    if (name === 'ln') return Math.log(v);
+    if (name === '√') return Math.sqrt(v);
+    return Math.cbrt(v);
+  }
+
+  // Reads the expression in the correct order of operations
+  function evaluate(input, x) {
+    const tokens = input.match(/\d*\.?\d+\.?|asin|acos|atan|sin|cos|tan|log|ln|\S/g) || [];
+    let i = 0;
+    const peek = () => tokens[i];
+    const next = () => tokens[i++];
+
+    function sum() {
+      let v = product();
+      while (peek() === '+' || peek() === '−') v = next() === '+' ? v + product() : v - product();
+      return v;
+    }
+    function product() {
+      let v = signed();
+      while (peek() !== undefined && !['+', '−', ')'].includes(peek())) {
+        if (peek() === '×') { next(); v *= signed(); }
+        else if (peek() === '÷') { next(); v /= signed(); }
+        else v *= signed(); // such as 2π or 3(4)
+      }
+      return v;
+    }
+    function signed() {
+      if (peek() === '−') { next(); return -signed(); }
+      return power();
+    }
+    function power() {
+      let v = item();
+      while (peek() === '!' || peek() === '%') v = next() === '!' ? factorial(v) : v / 100;
+      if (peek() === '^') { next(); v = v ** signed(); }
+      return v;
+    }
+    function item() {
+      const t = next();
+      if (t === 'x' && x !== undefined) return x;
+      if (t === 'π') return Math.PI;
+      if (t === 'e') return Math.E;
+      if (t === '(') return close(sum());
+      if (functions.includes(t)) {
+        if (next() !== '(') throw new Error();
+        return apply(t, close(sum()));
+      }
+      const n = Number(t);
+      if (Number.isNaN(n)) throw new Error();
+      return n;
+    }
+    function close(v) {
+      if (peek() === ')') next();
+      return v;
+    }
+
+    const result = sum();
+    if (i < tokens.length) throw new Error();
+    return result;
+  }
+
+  function solve() {
+    if (!text) return;
+    try {
+      const result = evaluate(text);
+      if (!Number.isFinite(result)) throw new Error();
+      answer = String(Number(result.toPrecision(12)));
+      text = answer.replace('-', '−');
+      if (text.includes('e')) text = wrap(answer);
+    } catch {
+      text = 'Error';
+    }
+    done = true;
+  }
+</script>
+<script>
+{
+  const byId = (id) => document.getElementById(id);
+  const q = byId('q'), out = byId('out');
+  const clean = (n) => Number(n.toPrecision(10));
+
+  function show(solving) {
+    byId('calc').hidden = solving;
+    byId('solver').hidden = !solving;
+    byId('tabCalc').className = solving ? '' : 'op';
+    byId('tabSolve').className = solving ? 'op' : '';
+  }
+  byId('tabCalc').onclick = () => show(false);
+  byId('tabSolve').onclick = () => show(true);
+
+  function solveText(question) {
+    const text = question.toLowerCase()
+      .replace(/[٠-٩۰-۹]/g, (d) => d.charCodeAt(0) % 16) // Kurdish and Arabic digits
+      .replaceAll('sqrt', '√').replaceAll('pi', 'π').replaceAll('²', '^2').replaceAll('٫', '.')
+      .replaceAll('*', '×').replaceAll('/', '÷').replaceAll('-', '−');
+    const sides = text.split('=').map((side) => side.trim());
+    const value = (side, x) => {
+      const v = evaluate(side, x);
+      if (!Number.isFinite(v)) throw new Error();
+      return v;
+    };
+    if (sides.length === 1 || sides[1] === '') return 'وەڵام: ' + clean(value(sides[0]));
+    if (sides.length > 2 || !sides[0]) throw new Error();
+
+    const f = (x) => value(sides[0], x) - value(sides[1], x);
+    const c = f(0);
+    const a = clean((f(1) + f(-1)) / 2 - c);
+    const b = clean((f(1) - f(-1)) / 2);
+    for (const x of [2, -3, 0.5, 7]) {
+      if (Math.abs(f(x) - (a * x * x + b * x + c)) > 1e-7) return 'تەنها دەتوانم هاوکێشەی پلە یەک و پلە دوو شیکار بکەم.';
+    }
+    if (a === 0 && b === 0) return Math.abs(c) < 1e-9 ? 'بۆ هەموو x ڕاستە.' : 'هیچ وەڵامێکی نییە.';
+    if (a === 0) return `x = ${clean(-c / b)}`;
+
+    const d = clean(b * b - 4 * a * c);
+    const steps = `a = ${a}, b = ${b}, c = ${clean(c)}\nb² − 4ac = ${d}\n`;
+    if (d < 0) return steps + 'هیچ وەڵامێکی ڕاستەقینەی نییە.';
+    const x1 = clean((-b + Math.sqrt(d)) / (2 * a));
+    const x2 = clean((-b - Math.sqrt(d)) / (2 * a));
+    return steps + (d === 0 ? `x = ${x1}` : `x = ${x1}  یان  x = ${x2}`);
+  }
+
+  function run() {
+    if (!q.value.trim()) return;
+    try {
+      out.textContent = solveText(q.value);
+    } catch {
+      out.textContent = 'ناتوانم ئەمە بخوێنمەوە. ژمارە، x، + - * / ^ و کەوانە بەکاربهێنە.';
+    }
+  }
+  byId('go').onclick = run;
+  q.onkeydown = (e) => { if (e.key === 'Enter') run(); };
+}
+</script>
+</body>
+</html>
